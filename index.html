@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Will You Be My Valentine?</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Segoe UI', sans-serif;
+    background: radial-gradient(circle at top, #ff758c, #ff7eb3);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: white;
+}
+
+.container {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 500px;
+}
+
+h1 {
+    font-size: clamp(26px, 6vw, 42px);
+    margin-bottom: 40px;
+}
+
+.buttons {
+    position: relative;
+    height: 200px;
+}
+
+/* YES button normal flow */
+#yesBtn {
+    background: #ff2e63;
+    color: white;
+    box-shadow: 0 0 20px #ff2e63;
+    padding: 14px 32px;
+    font-size: 18px;
+    border: none;
+    border-radius: 40px;
+    cursor: pointer;
+}
+
+/* NO button absolutely inside container */
+#noBtn {
+    position: absolute;
+    background: #333;
+    color: white;
+    padding: 14px 32px;
+    font-size: 18px;
+    border: none;
+    border-radius: 40px;
+    cursor: pointer;
+}
+
+canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.heart {
+    position: fixed;
+    bottom: -20px;
+    animation: floatUp 6s linear forwards;
+}
+
+@keyframes floatUp {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-100vh); opacity: 0; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1 id="mainText">Will you be my Valentine? 💘</h1>
+
+    <div class="buttons" id="buttonArea">
+        <button id="yesBtn">Yes ❤️</button>
+        <button id="noBtn">No 😢</button>
+    </div>
+</div>
+
+<canvas id="fireworks"></canvas>
+
+<audio id="music" loop>
+    <source src="https://www.bensound.com/bensound-music/bensound-romantic.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const noBtn = document.getElementById("noBtn");
+const yesBtn = document.getElementById("yesBtn");
+const text = document.getElementById("mainText");
+const buttonArea = document.getElementById("buttonArea");
+const canvas = document.getElementById("fireworks");
+const ctx = canvas.getContext("2d");
+const music = document.getElementById("music");
+
+/* ===================================
+   INITIAL SAFE POSITION
+=================================== */
+
+function placeInitialButton() {
+    const areaRect = buttonArea.getBoundingClientRect();
+    const btnWidth = noBtn.offsetWidth;
+    const btnHeight = noBtn.offsetHeight;
+
+    let startX = areaRect.width - btnWidth - 20;
+    let startY = areaRect.height / 2 - btnHeight / 2;
+
+    noBtn.style.left = startX + "px";
+    noBtn.style.top = startY + "px";
+}
+
+window.onload = placeInitialButton;
+
+/* ===================================
+   CHASE LOGIC INSIDE BUTTON AREA
+=================================== */
+
+function moveAway(pointerX, pointerY) {
+
+    const areaRect = buttonArea.getBoundingClientRect();
+    const rect = noBtn.getBoundingClientRect();
+
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    const dx = centerX - pointerX;
+    const dy = centerY - pointerY;
+
+    const distance = Math.sqrt(dx * dx + dy * dy);
+
+    if (distance < 120) {
+
+        const angle = Math.atan2(dy, dx);
+        const moveStep = 40;
+
+        let newLeft = noBtn.offsetLeft + Math.cos(angle) * moveStep;
+        let newTop = noBtn.offsetTop + Math.sin(angle) * moveStep;
+
+        /* KEEP INSIDE BUTTON AREA */
+        newLeft = Math.max(0, Math.min(areaRect.width - rect.width, newLeft));
+        newTop = Math.max(0, Math.min(areaRect.height - rect.height, newTop));
+
+        noBtn.style.left = newLeft + "px";
+        noBtn.style.top = newTop + "px";
+    }
+}
+
+document.addEventListener("mousemove", e => {
+    moveAway(e.clientX, e.clientY);
+});
+
+document.addEventListener("touchmove", e => {
+    moveAway(e.touches[0].clientX, e.touches[0].clientY);
+});
+
+/* ===================================
+   FIREWORKS
+=================================== */
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let particles = [];
+
+function createFirework() {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * canvas.height / 2;
+
+    for (let i = 0; i < 80; i++) {
+        particles.push({
+            x, y,
+            radius: 2,
+            color: `hsl(${Math.random()*360},100%,60%)`,
+            speedX: (Math.random() - 0.5) * 6,
+            speedY: (Math.random() - 0.5) * 6,
+            life: 80
+        });
+    }
+}
+
+function animate() {
+    ctx.fillStyle = "rgba(0,0,0,0.15)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    particles.forEach((p, i) => {
+        p.x += p.speedX;
+        p.y += p.speedY;
+        p.life--;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI*2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+
+        if (p.life <= 0) particles.splice(i,1);
+    });
+
+    requestAnimationFrame(animate);
+}
+animate();
+
+/* ===================================
+   HEARTS + YES CLICK
+=================================== */
+
+function createHeart() {
+    const heart = document.createElement("div");
+    heart.classList.add("heart");
+    heart.innerHTML = "❤️";
+    heart.style.left = Math.random() * 100 + "vw";
+    heart.style.fontSize = (Math.random()*20+15) + "px";
+    document.body.appendChild(heart);
+    setTimeout(() => heart.remove(), 6000);
+}
+
+yesBtn.addEventListener("click", () => {
+    text.innerHTML = "YAY!!! 💖 You made my day! 💍✨";
+    music.play();
+    setInterval(createFirework, 500);
+    setInterval(createHeart, 400);
+    yesBtn.style.display = "none";
+    noBtn.style.display = "none";
+});
+</script>
+
+</body>
+</html>
